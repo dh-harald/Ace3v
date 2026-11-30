@@ -829,6 +829,17 @@ local function SetListShown(list, show)
     end
 end
 
+-- True inside an OnHide script when the frame was not closed itself but went
+-- out of sight with an ancestor. The 1.12.1 client runs OnHide on every
+-- visible descendant of a hidden frame (UIParent:Hide() from Alt+Z or an AFK
+-- screen) while their own shown flag stays set, and showing the ancestor
+-- again brings them back as they were. Such a hide must not tear down the
+-- window's content, or it returns empty.
+local function HiddenWithAncestor(frame)
+    local ok, shown = pcall(frame.IsShown, frame)
+    return ok and shown and shown ~= 0 and true or false
+end
+
 -- Wraps a region's existing OnEnter/OnLeave so the description tooltip stacks on
 -- top of whatever hover behaviour the control already has.
 local function AttachTooltip(region, text)
@@ -2826,8 +2837,10 @@ local function BuildColorDialog()
     -- hand whenever the dialog closes, regardless of how it closed
     -- (CloseColorDialog, or anything else that ends up calling d:Hide()),
     -- same pattern as the main options panel's own OnHide script in
-    -- Build() below.
+    -- Build() below. Not when only an ancestor was hidden: see
+    -- HiddenWithAncestor.
     d:SetScript("OnHide", function()
+        if HiddenWithAncestor(d) then return end
         SetListShown(d.chrome, false)
         d.square:Hide()
         d.strip:Hide()
@@ -3532,9 +3545,11 @@ local function BuildConfirmDialog()
         tinsert(UISpecialFrames, "LibConfigConfirm")
     end
 
-    -- Children are hidden by hand (see "Visibility helpers"). Whatever hid
-    -- the dialog, the pending action is dropped with it.
+    -- Children are hidden by hand (see "Visibility helpers"). Whatever closed
+    -- the dialog, the pending action is dropped with it; a hidden ancestor
+    -- (HiddenWithAncestor) does not close it.
     d:SetScript("OnHide", function()
+        if HiddenWithAncestor(d) then return end
         d.onAccept = nil
         SetListShown(d.chrome, false)
     end)
@@ -5239,6 +5254,9 @@ local function Build()
             pcall(focusedEditBox.ClearFocus, focusedEditBox)
             focusedEditBox = nil
         end
+        -- Only an ancestor was hidden (see HiddenWithAncestor): the window
+        -- comes back with it, so its page stays.
+        if HiddenWithAncestor(panel) then return end
         -- A question about a page that is no longer on screen is dropped,
         -- never answered: its Accept would redraw a hidden window.
         CloseConfirmDialog(false)
