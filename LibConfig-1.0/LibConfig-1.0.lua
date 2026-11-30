@@ -151,6 +151,27 @@ local function GetGlobal(name)
     return nil
 end
 
+-- Lets Escape close `frame` (UISpecialFrames, which finds frames by global
+-- name). The name is pointed at `frame` first: every addon embedding this
+-- library builds its windows under the same names, and on the 1.12.1 client
+-- a CreateFrame with a name already in use keeps the global on the FIRST
+-- frame. An older copy that built its window before this copy took over
+-- (e.g. through AddToBlizOptions at load) would otherwise own the name, and
+-- Escape would hide that hidden frame instead of the visible one.
+local function RegisterSpecialFrame(name, frame)
+    if type(setglobal) == "function" then
+        setglobal(name, frame)
+    elseif _G then
+        _G[name] = frame
+    end
+    if type(UISpecialFrames) ~= "table" then return end
+    local i
+    for i = 1, table.getn(UISpecialFrames) do
+        if UISpecialFrames[i] == name then return end
+    end
+    table.insert(UISpecialFrames, name)
+end
+
 -- ===========================================================================
 -- Theme tracking (lib:SetTheme)
 --
@@ -3541,9 +3562,7 @@ local function BuildConfirmDialog()
 
     d.chrome = { d.message, accept, cancel }
 
-    if type(UISpecialFrames) == "table" then
-        tinsert(UISpecialFrames, "LibConfigConfirm")
-    end
+    RegisterSpecialFrame("LibConfigConfirm", d)
 
     -- Children are hidden by hand (see "Visibility helpers"). Whatever closed
     -- the dialog, the pending action is dropped with it; a hidden ancestor
@@ -5234,9 +5253,7 @@ local function Build()
     -- a unit behind the window shows its tooltip and can be clicked.
     pcall(panel.EnableMouse, panel, true)
 
-    if type(UISpecialFrames) == "table" then
-        tinsert(UISpecialFrames, "LibConfigPanel")
-    end
+    RegisterSpecialFrame("LibConfigPanel", panel)
     panel:SetScript("OnHide", function()
         -- Force-commits a pending EditBox edit before the panel actually
         -- closes: typing a value then clicking Close (instead of pressing
