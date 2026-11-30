@@ -19,7 +19,7 @@
 --
 -- Distributed as a LibStub embedded minor, like Ace3.
 
-local MAJOR, MINOR = "LibConfig-1.0", 9
+local MAJOR, MINOR = "LibConfig-1.0", 10
 local lib, oldminor = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then
     return -- already loaded (older/newer minor)
@@ -4385,26 +4385,29 @@ RenderGroup = function(group, path, handler, root, appName, inInlineContext, cat
             if opt.type == "group" then
                 if inInlineContext or EffectiveInline(opt) then
                     -- Rendered as a section header on THIS page, then its
-                    -- children (unchanged from before).
-                    local title = CreateLabel(V.content, {
-                        color = THEME.accent,
-                        inherits = "GameFontNormal",
-                        justify = "LEFT",
-                        width = V.width,
-                        height = 18,
-                    })
-                    if title then
-                        title:SetPoint("TOPLEFT", V.content, "TOPLEFT", 0, -V.yCursor)
-                        title:SetText(ResolveMember("name", root, appName, newPath, newHandler, key, opt) or key)
-                    end
-                    AddWidget(title)
-                    local rule = CreateRule(V.content, { color = THEME.rule })
-                    rule:SetPoint("TOPLEFT", V.content, "TOPLEFT", 0, -(V.yCursor + 20))
-                    rule:SetWidth(V.width)
-                    AddWidget(rule)
-                    V.yCursor = V.yCursor + HEADER_H
+                    -- children; a hidden one not at all (its children
+                    -- inherit the hidden, the header has to check it).
+                    if IsVisibleGroup(opt, root, appName, newPath, newHandler, key) then
+                        local title = CreateLabel(V.content, {
+                            color = THEME.accent,
+                            inherits = "GameFontNormal",
+                            justify = "LEFT",
+                            width = V.width,
+                            height = 18,
+                        })
+                        if title then
+                            title:SetPoint("TOPLEFT", V.content, "TOPLEFT", 0, -V.yCursor)
+                            title:SetText(ResolveMember("name", root, appName, newPath, newHandler, key, opt) or key)
+                        end
+                        AddWidget(title)
+                        local rule = CreateRule(V.content, { color = THEME.rule })
+                        rule:SetPoint("TOPLEFT", V.content, "TOPLEFT", 0, -(V.yCursor + 20))
+                        rule:SetWidth(V.width)
+                        AddWidget(rule)
+                        V.yCursor = V.yCursor + HEADER_H
 
-                    RenderGroup(opt, newPath, newHandler, root, appName, true, catName)
+                        RenderGroup(opt, newPath, newHandler, root, appName, true, catName)
+                    end
                 elseif isTabGroup and IsVisibleGroup(opt, root, appName, newPath, newHandler, key) then
                     table.insert(tabChildren, {
                         key = key,
