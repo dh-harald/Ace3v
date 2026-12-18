@@ -68,7 +68,8 @@ another debuff there.
 | `lib:UpdateUnit(unit)` | rescans the unit now |
 
 A unit's debuffs are rescanned at most once a second, or sooner after
-`UNIT_AURA` for that unit id, a target change or a roster change. A stamp
+`UNIT_AURA` for that unit id, a target change, or for a pet a roster change
+(a player's unit id pointing at another player is told by the name). A stamp
 set with `SetStamp(..., mine)` survives scans that do not find the debuff
 yet for one second (the aura lands after the cast).
 

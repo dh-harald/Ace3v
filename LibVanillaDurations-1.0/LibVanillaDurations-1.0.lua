@@ -50,10 +50,14 @@ API:
   lib:UpdateUnit(unit)                  -- rescans the unit now
 
 Unit scans are cached per unit id for CACHE_TTL seconds; UNIT_AURA for the
-unit, a target change and a roster change end the cache early.
+unit and a target change end the cache early, a roster change only a pet's.
+A player's unit id that comes to point at another player needs no event: the
+scan compares the name (players' names are unique), and Unreal Azeroth sends
+PARTY_MEMBERS_CHANGED about once a second in a group, which would rescan
+every debuff's tooltip of every unit each time.
 ]]
 
-local MAJOR, MINOR = "LibVanillaDurations-1.0", 1
+local MAJOR, MINOR = "LibVanillaDurations-1.0", 2
 
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
@@ -195,7 +199,13 @@ function lib:UpdateUnit(unit)
 	local reuse = not cache.dirty and sameUnit
 	local previous = sameUnit and now - cache.time <= KNOWN_WINDOW and cache.present
 	local names, textures = cache.names, cache.textures
-	local present = {}
+	-- Two sets in turn, this scan's and the previous one's: no new table per
+	-- scan.
+	local present = cache.spare or {}
+	local key
+	for key in pairs(present) do
+		present[key] = nil
+	end
 
 	local i
 	for i = 1, MAX_DEBUFFS do
@@ -216,6 +226,7 @@ function lib:UpdateUnit(unit)
 	cache.unitName = unitName
 	cache.time = now
 	cache.dirty = false
+	cache.spare = cache.present
 	cache.present = present
 
 	if not unitName then return end
@@ -270,11 +281,22 @@ end
 
 -- Events
 
--- Every cached unit, or only those last seen with the name `unitName`.
+-- The cached units last seen with the name `unitName`.
 local function MarkDirty(self, unitName)
 	local unit, cache
 	for unit, cache in pairs(self.units) do
-		if not unitName or cache.unitName == unitName then
+		if cache.unitName == unitName then
+			cache.dirty = true
+		end
+	end
+end
+
+-- The cached pets ("pet", "partypet2", "raidpet7"): a pet's name need not be
+-- unique, so the name check of a scan does not tell another pet apart.
+local function MarkPetsDirty(self)
+	local unit, cache
+	for unit, cache in pairs(self.units) do
+		if string.find(unit, "pet") then
 			cache.dirty = true
 		end
 	end
@@ -290,8 +312,8 @@ local function OnEvent()
 	elseif event == "PLAYER_TARGET_CHANGED" then
 		local cache = lib.units.target
 		if cache then cache.dirty = true end
-	else
-		MarkDirty(lib)
+	elseif event == "RAID_ROSTER_UPDATE" or event == "PARTY_MEMBERS_CHANGED" then
+		MarkPetsDirty(lib)
 	end
 end
 
